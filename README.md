@@ -4,6 +4,8 @@ A natural-language-to-SQL chatbot: ask a question in plain English, an LLM on Gr
 generates a SQL query, runs it against your Neon Postgres database, and explains
 the results.
 
+## Liveurl: https://dbchatbot-humj.onrender.com/
+
 ## Setup
 
 1. Install dependencies:
