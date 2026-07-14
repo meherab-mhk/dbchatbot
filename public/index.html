@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Query Console</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #11161d;
+    --border: #1f2733;
+    --text: #d8dee9;
+    --dim: #6b7684;
+    --accent: #4fd1a5;
+    --accent-dim: #2c6b52;
+    --user-bubble: #1a2230;
+    --mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+  }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .dot.bad { background: #e0616b; box-shadow: 0 0 6px #e0616b; }
+
+  #status-text { color: var(--dim); font-size: 12px; }
+
+  button.reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button.reset:hover { border-color: var(--dim); color: var(--text); }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .msg { max-width: 720px; }
+  .msg.user { align-self: flex-end; }
+  .msg.bot { align-self: flex-start; }
+
+  .msg .role {
+    font-size: 11px;
+    color: var(--dim);
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  .msg.user .bubble {
+    background: var(--user-bubble);
+    border: 1px solid var(--border);
+    border-radius: 8px 8px 2px 8px;
+    padding: 10px 14px;
+  }
+
+  .msg.bot .bubble {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px 8px 8px 2px;
+    padding: 10px 14px;
+    line-height: 1.5;
+  }
+
+  .sql-block {
+    margin-top: 10px;
+    background: #05070a;
+    border: 1px solid var(--accent-dim);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: var(--accent);
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+  .sql-label {
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .error-bubble {
+    border-color: #e0616b !important;
+    color: #e0616b;
+  }
+
+  .write-card {
+    margin-top: 10px;
+    background: #1a1408;
+    border: 1px solid #b8860b;
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .write-card .write-label {
+    font-size: 10px;
+    color: #d4a72c;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .write-card .write-sql {
+    font-size: 12.5px;
+    color: #e8c766;
+    white-space: pre-wrap;
+    margin-bottom: 8px;
+  }
+  .write-card .write-explanation {
+    font-size: 12.5px;
+    color: var(--dim);
+    margin-bottom: 10px;
+  }
+  .write-actions { display: flex; gap: 8px; }
+  .write-actions button {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid;
+  }
+  .btn-confirm {
+    background: var(--accent);
+    color: #05130d;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .btn-reject {
+    background: transparent;
+    color: var(--dim);
+    border-color: var(--border);
+  }
+  .write-card.resolved .write-actions { display: none; }
+  .write-result {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  form#composer {
+    display: flex;
+    gap: 10px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  #input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    outline: none;
+  }
+  #input:focus { border-color: var(--accent-dim); }
+
+  button#send {
+    background: var(--accent);
+    color: #05130d;
+    border: none;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 0 20px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button#send:disabled { opacity: 0.5; cursor: default; }
+
+  .typing {
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .typing::after {
+    content: '▍';
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .empty-state {
+    margin: auto;
+    text-align: center;
+    color: var(--dim);
+    font-size: 13px;
+    max-width: 420px;
+    line-height: 1.6;
+  }
+  .empty-state .prompt-symbol { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span style="color: var(--accent);">&gt;_</span>
+    <span>query console</span>
+  </div>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span class="dot" id="status-dot"></span>
+      <span id="status-text">checking connection…</span>
+    </div>
+    <button class="reset" id="reset-btn">reset session</button>
+  </div>
+</header>
+
+<main id="messages">
+  <div class="empty-state" id="empty-state">
+    <span class="prompt-symbol">$</span> ask a question about your data in plain english.<br/>
+    e.g. <em>"how many orders came in last month?"</em>
+  </div>
+</main>
+
+<form id="composer">
+  <input id="input" type="text" placeholder="ask something about your database…" autocomplete="off" />
+  <button id="send" type="submit">run</button>
+</form>
+
+<script>
+const sessionId = 'session-' + Math.random().toString(36).slice(2, 10);
+const messagesEl = document.getElementById('messages');
+const emptyState = document.getElementById('empty-state');
+const form = document.getElementById('composer');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const statusDot = document.getElementById('status-dot');
+const statusText = document.getElementById('status-text');
+const resetBtn = document.getElementById('reset-btn');
+
+async function checkHealth() {
+  try {
+    const res = await fetch('/api/health');
+    const data = await res.json();
+    if (data.ok) {
+      statusDot.className = 'dot ok';
+      statusText.textContent = 'database connected';
+    } else {
+      throw new Error(data.error || 'unknown error');
+    }
+  } catch (err) {
+    statusDot.className = 'dot bad';
+    statusText.textContent = 'connection failed';
+  }
+}
+checkHealth();
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function addMessage(role, text, sqlQueries = [], isError = false, pendingWrite = null) {
+  emptyState.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+
+  const roleLabel = document.createElement('div');
+  roleLabel.className = 'role';
+  roleLabel.textContent = role === 'user' ? 'you' : 'console';
+  wrap.appendChild(roleLabel);
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble' + (isError ? ' error-bubble' : '');
+  bubble.innerHTML = escapeHtml(text).replace(/\n/g, '<br/>');
+  wrap.appendChild(bubble);
+
+  if (sqlQueries.length) {
+    sqlQueries.forEach((sql) => {
+      const block = document.createElement('div');
+      block.className = 'sql-block';
+      block.innerHTML = '<span class="sql-label">SQL EXECUTED</span>' + escapeHtml(sql);
+      wrap.appendChild(block);
+    });
+  }
+
+  if (pendingWrite) {
+    const card = document.createElement('div');
+    card.className = 'write-card';
+    card.dataset.writeId = pendingWrite.id;
+    const label = pendingWrite.type === 'create_table'
+      ? 'PENDING TABLE CREATION \u2014 NOT YET EXECUTED'
+      : 'PENDING WRITE \u2014 NOT YET EXECUTED';
+    card.innerHTML = `
+      <span class="write-label">${label}</span>
+      <div class="write-sql">${escapeHtml(pendingWrite.sql)}</div>
+      <div class="write-explanation">${escapeHtml(pendingWrite.explanation || '')}</div>
+      <div class="write-actions">
+        <button class="btn-confirm">Confirm &amp; Run</button>
+        <button class="btn-reject">Discard</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-confirm').addEventListener('click', async () => {
+      card.querySelector('.write-actions').innerHTML = '<span class="write-result">running…</span>';
+      try {
+        const res = await fetch('/api/confirm-write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ writeId: pendingWrite.id }),
+        });
+        const data = await res.json();
+        card.classList.add('resolved');
+        const resultEl = document.createElement('div');
+        resultEl.className = 'write-result';
+        resultEl.textContent = res.ok ? data.message : ('Failed: ' + data.error);
+        card.appendChild(resultEl);
+      } catch (err) {
+        const resultEl = document.createElement('div');
+        resultEl.className = 'write-result';
+        resultEl.textContent = 'Network error: ' + err.message;
+        card.appendChild(resultEl);
+      }
+    });
+
+    card.querySelector('.btn-reject').addEventListener('click', async () => {
+      await fetch('/api/reject-write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writeId: pendingWrite.id }),
+      });
+      card.classList.add('resolved');
+      const resultEl = document.createElement('div');
+      resultEl.className = 'write-result';
+      resultEl.textContent = 'Discarded — nothing was changed.';
+      card.appendChild(resultEl);
+    });
+
+    wrap.appendChild(card);
+  }
+
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return wrap;
+}
+
+function addTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot';
+  wrap.id = 'typing-indicator';
+  wrap.innerHTML = '<div class="role">console</div><div class="typing">thinking</div>';
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = input.value.trim();
+  if (!question) return;
+
+  addMessage('user', question);
+  input.value = '';
+  sendBtn.disabled = true;
+  addTyping();
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: question, sessionId }),
+    });
+    const data = await res.json();
+    removeTyping();
+
+    if (!res.ok) {
+      addMessage('bot', data.error || 'Something went wrong.', [], true);
+    } else {
+      addMessage('bot', data.answer, data.sqlQueries || [], false, data.pendingWrite || null);
+    }
+  } catch (err) {
+    removeTyping();
+    addMessage('bot', 'Network error: ' + err.message, [], true);
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+});
+
+resetBtn.addEventListener('click', async () => {
+  await fetch('/api/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId }),
+  });
+  messagesEl.innerHTML = '';
+  messagesEl.appendChild(emptyState);
+});
+</script>
+
+</body>
+</html>
